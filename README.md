@@ -14,7 +14,7 @@ The agent plans a trip from a user's request (city, dates, budget, likes), check
 | `ui/` | User interface and approval screen | Linda |
 | `tests/` | Tests | Linda |
 
-All interfaces are defined in [CONTRACT.md](CONTRACT.md). Every function currently is a stub that returns fake data in the agreed shape, so everyone can work in parallel.
+All interfaces are defined in [CONTRACT.md](CONTRACT.md). The functions in `tools/` and `db/` are stubs that return fake data in the agreed shape, so the agent and UI can be built against them right away.
 
 ## Setup
 
