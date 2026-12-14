@@ -1,0 +1,40 @@
+# Trip Planner Agent
+
+AI Agents course final project, Group 1: Mohammed Jarada, Nabeel Alsultan, Linda Abu Rezeq.
+
+The agent plans a trip from a user's request (city, dates, budget, likes), checks weather, places and budget with tools, and shows a draft plan for approval. It does not book anything: after approval it gives a booking link and the steps to book.
+
+## Structure
+
+| Folder | What | Owner |
+|---|---|---|
+| `agent/` | Agent loop and system prompt (`run_agent`, `approve_plan`) | Mohammed |
+| `tools/` | `get_weather`, `search_places`, `calc_budget`, `make_booking_info` | Nabeel |
+| `db/` | Memory: `load_preferences`, `save_plan` | Nabeel |
+| `ui/` | User interface and approval screen | Linda |
+| `tests/` | Tests | Linda |
+
+All interfaces are defined in [CONTRACT.md](CONTRACT.md). Every function currently is a stub that returns fake data in the agreed shape, so everyone can work in parallel.
+
+## Setup
+
+```bash
+python -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env           # then fill in the keys
+pytest
+```
+
+## How we work
+
+- Each member works on their own branch and merges by pull request.
+- Nobody changes a name, input or output in CONTRACT.md without telling the group.
+
+## Run
+
+TODO (Linda)
+
+## Demo video
+
+TODO
