@@ -1,4 +1,4 @@
-"""Tests for ui/cli.py (tests/, Linda's part).
+"""Tests for ui/cli.py (tests/, owner: Nabeel).
 
 The agent is replaced by fake functions, so these tests need no API key
 and no internet.

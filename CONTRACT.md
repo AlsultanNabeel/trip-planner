@@ -17,7 +17,7 @@ The agreement between the three parts of the Trip Planner Agent. Nobody changes 
 |---|---|
 | `agent/` | Mohammed |
 | `tools/`, `db/` | Nabeel |
-| `ui/`, `tests/` | Linda |
+| `ui/`, `tests/` | Nabeel |
 
 ## Tools (owner: Nabeel)
 

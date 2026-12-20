@@ -1,4 +1,4 @@
-"""Command-line interface for the Trip Planner Agent (ui/, Linda's part).
+"""Command-line interface for the Trip Planner Agent (ui/, owner: Nabeel).
 
 Run from the repo root:  python -m ui.cli
 
