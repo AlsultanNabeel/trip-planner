@@ -12,7 +12,7 @@ CATEGORIES = {
     "sights": "tourism.sights,tourism.attraction",
     "food": "catering.restaurant,catering.cafe",
     "museum": "entertainment.museum",
-    "outdoor": "leisure.park,natural",
+    "outdoor": "leisure.park,natural,beach",
     "shopping": "commercial.shopping_mall,commercial.marketplace",
 }
 PLACE_TYPES = set(CATEGORIES)

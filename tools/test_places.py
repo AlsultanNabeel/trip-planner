@@ -56,3 +56,10 @@ def test_bad_input_and_api_error(monkeypatch):
     assert places.search_places("Istanbul", "bars")["error"] == "unknown place type: bars"
     setup(monkeypatch, (None, "the API key was refused"), None)
     assert places.search_places("Istanbul", "food") == {"ok": False, "error": "places: the API key was refused"}
+
+
+def test_outdoor_includes_beaches(monkeypatch):
+    calls = setup(monkeypatch, GEO_OK, ({"features": [feature("Naama Bay")]}, None))
+    result = places.search_places("Sharm El Sheikh", "outdoor")
+    assert result["data"][0]["name"] == "Naama Bay"
+    assert "beach" in calls[1][1]["categories"].split(",")
