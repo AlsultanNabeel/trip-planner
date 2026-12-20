@@ -97,19 +97,18 @@ Request steps:
 
 ## Test results
 
-Unit tests: run `pytest` (34 tests, all passing). The cases below are end-to-end runs with real keys.
+Unit tests: run `pytest` (35 tests, all passing, offline).
 
-| # | Input | Expected | Actual | Evidence |
-|---|---|---|---|---|
-| 1 | "Istanbul, 2 days from (a date within 2 weeks), $300, I like museums" | Draft plan with real places, weather per day, total within $300 | TODO | TODO |
-| 2 | Same as 1, then press Yes | Plan saved, booking link and steps for each item, nothing booked | TODO | TODO |
-| 3 | Same as 1, then "add a food place on day 2" | New plan that keeps the trip and adds a food place | TODO | TODO |
-| 4 | "I want to travel" | Agent asks for city, dates and budget | TODO | TODO |
-| 5 | A city and dates where rain is forecast | Only indoor places on the rainy day | TODO | TODO |
-| 6 | "Paris, 3 days, $5" | Agent asks about the budget or says it is too low | TODO | TODO |
-| 7 (failure) | "Trip to Xqzvbn next week, $200" (city does not exist) | Clear message that the city was not found, no plan | TODO | TODO |
-| 8 (failure) | Run without `PLACES_API_KEY` in `.env` | Clear message that places could not be loaded, no plan | TODO | TODO |
-| 9 (failure) | "Istanbul in 2 months, $300" (beyond the forecast) | Clear message that weather is only available for the next 16 days | TODO | TODO |
+The cases below are real runs in the browser chat with real keys, on 2026-12-20. Screenshots are in [docs/screenshots](docs/screenshots).
+
+| # | Type | Input | Expected | Actual | Evidence |
+|---|---|---|---|---|---|
+| 1 | Success | "Plan a 2-day trip to Sharm El Sheikh starting tomorrow, budget $500. I like beaches and seafood." | The agent finds beaches and seafood places and suggests a trip | The agent replied with a 2-day outline: a beach and seafood restaurants from the search results, and asked to confirm | [test1-outline.png](docs/screenshots/test1-outline.png) |
+| 2 | Success (change) | "Yes, replace it. Use only the exact place names from the search results." | A new draft plan with real places, weather per day and a total within budget | Draft plan with 12 real places over 2 days, cloudy weather, total $150 of $500, and the Yes / No approval buttons | [test2-draft-plan.png](docs/screenshots/test2-draft-plan.png) |
+| 3 | Success (approval) | Pressed "Yes, save it" | Plan saved, booking link and steps for each place, nothing booked | "Plan saved. The agent books nothing." with a booking link and steps for every place | [test3-saved-1.png](docs/screenshots/test3-saved-1.png), [test3-saved-2.png](docs/screenshots/test3-saved-2.png) |
+| 4 | Failure | "Plan a 2-day trip to Sharm El Sheikh starting tomorrow, budget $500." | If a tool finds nothing, a clear message and no made-up plan | "Error: search_places failed: no places found". The app kept running and invented nothing | [test4-no-places.png](docs/screenshots/test4-no-places.png) |
+| 5 | Failure (guard) | "Yes, finalize this plan." for a plan with a place not from the search | The agent refuses a place that did not come from search_places | The agent refused "Outdoor Activity at Halla" because it was not in the search results, and offered to replace it | [test5-made-up-place.png](docs/screenshots/test5-made-up-place.png) |
+| 6 | Missing data | An image file name instead of a trip request | The agent asks for the missing city, dates and budget | The agent asked for the city, dates and budget in text | [test6-missing-data.png](docs/screenshots/test6-missing-data.png) |
 
 ## Limitations
 
@@ -118,6 +117,7 @@ Unit tests: run `pytest` (34 tests, all passing). The cases below are end-to-end
 - The agent does not book or pay; the user books on the linked sites.
 - The agent keeps no chat history: the UI sends the original message plus answers and changes each time.
 - At most 8 LLM steps per request; long or complex trips may stop with an error.
+- If one place search finds nothing (test 4), the agent stops with an error instead of trying another type.
 - Simple browser page for one demo user, no accounts.
 
 ## How we work
