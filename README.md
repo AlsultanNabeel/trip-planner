@@ -42,9 +42,9 @@ From the repo root:
 streamlit run ui/app.py
 ```
 
-A page opens in the browser. Type your trip (city, dates, budget, likes). The agent may ask a question, then shows a draft plan.
-On the approval screen press **Yes, save it** to save it and get the booking links and steps, **No** to stop,
-or write what to change to get a new plan. Nothing is saved or booked before Yes.
+A chat page opens in the browser, and the whole conversation stays on screen. Type your trip (city, dates, budget, likes).
+The agent may ask a question, then shows a draft plan. Under the plan press **Yes, save it** to save it and get the
+booking links and steps, **No** to stop, or write what to change in the chat to get a new plan. Nothing is saved or booked before Yes.
 
 ## Tests
 
@@ -58,7 +58,7 @@ The tests run offline: network calls and the agent are faked.
 
 ```mermaid
 flowchart TD
-    U[User] -->|trip request| UI[ui/app.py, Streamlit page]
+    U[User] -->|trip request| UI[ui/app.py, Streamlit chat page]
     UI -->|run_agent| A[agent/ loop, max 8 steps]
     A <-->|chat + tool calls| LLM[LLM, OpenAI-compatible API]
     A --> T1[get_weather] --> OM[(Open-Meteo)]

@@ -1,12 +1,14 @@
-"""Browser interface for the Trip Planner Agent (ui/, owner: Nabeel).
+"""Browser chat interface for the Trip Planner Agent (ui/, owner: Nabeel).
 
 Run from the repo root:  streamlit run ui/app.py
 
 Flow:
-1. The user writes a trip request (city, dates, budget, likes).
+1. The user writes a trip request (city, dates, budget, likes) in the chat.
 2. The agent answers with a question, a draft plan, or an error.
-3. A draft plan is shown on the approval screen. Nothing is saved or
-   booked until the user presses Yes (human in the loop).
+   Every message stays on screen, like a chat.
+3. Under a draft plan there is an approval step. Nothing is saved or
+   booked until the user presses Yes (human in the loop). To change the
+   plan, the user just writes the changes in the chat.
 """
 import sys
 from pathlib import Path
@@ -46,68 +48,72 @@ def format_booking(booking):
     return "\n\n".join(lines)
 
 
-def ask_agent(message, previous_plan=None):
-    """Sends the message to the agent and keeps its answer in the session."""
-    state.message = message
+def add(role, text):
+    """Adds one message to the chat history."""
+    state.chat.append({"role": role, "text": text})
+
+
+def send(text):
+    """Sends what the user wrote to the agent and adds the answer to the chat."""
+    add("user", text)
+    # The agent keeps no history, so we always send the whole request so far.
+    if state.plan:  # the user wants changes to the draft plan
+        message, previous_plan = state.message + "\nChanges: " + text, state.plan
+    elif state.message:  # the user answers the agent's question
+        message, previous_plan = state.message + "\n" + text, None
+    else:  # a new trip
+        message, previous_plan = text, None
+
     result = agent.run_agent(USER_ID, message, previous_plan)
-    if result["ok"]:
-        state.answer = result["data"]
-    else:
-        state.answer = {"type": "error", "text": result["error"]}
+    answer = result["data"] if result["ok"] else {"type": "error", "text": result["error"]}
+    state.message, state.plan = message, None
+
+    if answer["type"] == "plan":
+        state.plan = answer["plan"]
+        add("assistant", "Draft plan, not saved yet:\n\n" + format_plan(answer["plan"]))
+    elif answer["type"] == "question":
+        add("assistant", answer["text"])
+    else:  # "error": the next message starts a new trip
+        state.message = ""
+        add("assistant", "Error: " + answer["text"])
 
 
-def approve(plan):
+def approve():
     """Called only after the user presses Yes: saves the plan, gets booking info."""
-    result = agent.approve_plan(USER_ID, plan)
+    result = agent.approve_plan(USER_ID, state.plan)
     if result["ok"]:
-        state.answer = {"type": "saved", "booking": result["data"]["booking"]}
+        add("assistant", "Plan saved. The agent books nothing. To book, follow these steps:\n\n"
+            + format_booking(result["data"]["booking"]))
     else:
-        state.answer = {"type": "error", "text": result["error"]}
+        add("assistant", "Error: " + result["error"])
+    state.plan, state.message = None, ""  # the next message starts a new trip
+
+
+def cancel():
+    """Called when the user presses No: nothing is saved."""
+    add("assistant", "OK, nothing was saved.")
+    state.plan, state.message = None, ""
 
 
 st.title("Trip Planner Agent")
 
-if "answer" not in state:
-    # First screen: the trip request.
-    trip = st.text_input("Where do you want to go? (city, dates, budget, likes)")
-    if st.button("Plan my trip") and trip:
-        ask_agent(trip)
-        st.rerun()
+if "chat" not in state:  # first visit
+    state.chat, state.message, state.plan = [], "", None
 
-elif state.answer["type"] == "question":
-    st.info(state.answer["text"])
-    reply = st.text_input("Your answer")
-    if st.button("Send") and reply:
-        # The agent keeps no history, so we send the old message plus the reply.
-        ask_agent(state.message + "\n" + reply)
-        st.rerun()
+for item in state.chat:
+    with st.chat_message(item["role"]):
+        st.markdown(item["text"])
 
-elif state.answer["type"] == "plan":
-    # The approval screen.
-    plan = state.answer["plan"]
-    st.warning("Draft plan, not saved yet")
-    st.markdown(format_plan(plan))
+if state.plan:  # the approval step
+    st.caption("Save this plan? Or write what to change below.")
     if st.button("Yes, save it"):
-        approve(plan)
+        approve()
         st.rerun()
     if st.button("No"):
-        state.answer = {"type": "cancelled"}
-        st.rerun()
-    changes = st.text_input("Or write what to change")
-    if st.button("Ask for changes") and changes:
-        ask_agent(state.message + "\nChanges: " + changes, previous_plan=plan)
+        cancel()
         st.rerun()
 
-elif state.answer["type"] == "saved":
-    st.success("Plan saved. The agent books nothing. To book, follow these steps:")
-    st.markdown(format_booking(state.answer["booking"]))
-
-elif state.answer["type"] == "cancelled":
-    st.info("OK, nothing was saved.")
-
-else:  # "error"
-    st.error(state.answer["text"])
-
-if "answer" in state and st.button("Start over"):
-    state.clear()
+text = st.chat_input("Write your trip (city, dates, budget, likes), an answer, or changes")
+if text:
+    send(text)
     st.rerun()

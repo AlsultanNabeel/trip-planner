@@ -18,6 +18,7 @@ PLAN = {
 BOOKING = [{"item": "Topkapi Palace", "link": "https://example.com",
             "steps": ["Open the link.", "Buy the ticket."]}]
 PLAN_RESULT = {"ok": True, "data": {"type": "plan", "plan": PLAN}}
+QUESTION = {"ok": True, "data": {"type": "question", "text": "What is your budget?"}}
 
 
 def fake_agent(monkeypatch, results):
@@ -41,12 +42,13 @@ def fake_agent(monkeypatch, results):
     return run_calls, approve_calls
 
 
-def start(trip):
-    """Opens the page, types the trip and presses Plan my trip."""
-    page = AppTest.from_file("../ui/app.py").run()
-    page.text_input[0].input(trip)
-    page.button[0].click().run()
-    return page
+def open_page():
+    return AppTest.from_file("../ui/app.py").run()
+
+
+def write(page, text):
+    """Types a message in the chat box and sends it."""
+    page.chat_input[0].set_value(text).run()
 
 
 def click(page, label):
@@ -54,66 +56,75 @@ def click(page, label):
     next(b for b in page.button if b.label == label).click().run()
 
 
-def all_text(page):
-    return " ".join(m.value for m in page.markdown)
+def chat(page):
+    """The chat as a list of (role, text)."""
+    return [(m.name, " ".join(md.value for md in m.markdown)) for m in page.chat_message]
 
 
-def test_plan_is_shown_on_approval_screen(monkeypatch):
+def test_plan_is_shown_with_approval_buttons(monkeypatch):
     fake_agent(monkeypatch, [PLAN_RESULT])
-    page = start("Istanbul, 2026-12-20, $100")
-    assert page.warning[0].value == "Draft plan, not saved yet"
-    text = all_text(page)
-    assert "Trip to Istanbul" in text
-    assert "Topkapi Palace: $30" in text
-    assert "Total: $30" in text
+    page = open_page()
+    write(page, "Istanbul, 2026-12-20, $100")
+    messages = chat(page)
+    assert messages[0] == ("user", "Istanbul, 2026-12-20, $100")
+    assert "Draft plan, not saved yet" in messages[1][1]
+    assert "Topkapi Palace: $30" in messages[1][1]
+    assert [b.label for b in page.button] == ["Yes, save it", "No"]
+
+
+def test_whole_conversation_stays_on_screen(monkeypatch):
+    run_calls, _ = fake_agent(monkeypatch, [QUESTION, PLAN_RESULT])
+    page = open_page()
+    write(page, "Istanbul")
+    write(page, "$100")
+    roles = [role for role, _ in chat(page)]
+    assert roles == ["user", "assistant", "user", "assistant"]
+    assert chat(page)[1] == ("assistant", "What is your budget?")
+    assert run_calls[1] == ("Istanbul\n$100", None)  # old message plus the answer
 
 
 def test_yes_saves_and_shows_booking(monkeypatch):
     _, approve_calls = fake_agent(monkeypatch, [PLAN_RESULT])
-    page = start("Istanbul, 2026-12-20, $100")
+    page = open_page()
+    write(page, "Istanbul, $100")
     click(page, "Yes, save it")
     assert approve_calls == [PLAN]
-    assert "Plan saved" in page.success[0].value
-    assert "1. Open the link." in all_text(page)
+    assert "1. Open the link." in chat(page)[-1][1]
+    assert len(page.button) == 0  # the approval step is gone
 
 
 def test_no_saves_nothing(monkeypatch):
     _, approve_calls = fake_agent(monkeypatch, [PLAN_RESULT])
-    page = start("Istanbul, 2026-12-20, $100")
+    page = open_page()
+    write(page, "Istanbul, $100")
     click(page, "No")
     assert approve_calls == []  # human in the loop: no approval, no save
-    assert page.info[0].value == "OK, nothing was saved."
-
-
-def test_question_sends_message_plus_answer(monkeypatch):
-    question = {"ok": True, "data": {"type": "question", "text": "What is your budget?"}}
-    run_calls, _ = fake_agent(monkeypatch, [question, PLAN_RESULT])
-    page = start("Istanbul")
-    assert page.info[0].value == "What is your budget?"
-    page.text_input[0].input("$100")
-    click(page, "Send")
-    assert run_calls[1] == ("Istanbul\n$100", None)
+    assert chat(page)[-1] == ("assistant", "OK, nothing was saved.")
 
 
 def test_changes_send_previous_plan(monkeypatch):
     run_calls, approve_calls = fake_agent(monkeypatch, [PLAN_RESULT, PLAN_RESULT])
-    page = start("Istanbul, $100")
-    page.text_input[0].input("add a museum")
-    click(page, "Ask for changes")
+    page = open_page()
+    write(page, "Istanbul, $100")
+    write(page, "add a museum")
     assert run_calls[1] == ("Istanbul, $100\nChanges: add a museum", PLAN)
     assert approve_calls == []
+    assert len(chat(page)) == 4
 
 
 def test_agent_error_is_shown(monkeypatch):
     error = {"ok": True, "data": {"type": "error", "text": "Weather service is down."}}
     _, approve_calls = fake_agent(monkeypatch, [error])
-    page = start("Istanbul")
-    assert page.error[0].value == "Weather service is down."
+    page = open_page()
+    write(page, "Istanbul")
+    assert chat(page)[-1] == ("assistant", "Error: Weather service is down.")
     assert approve_calls == []
 
 
-def test_start_over_goes_back_to_first_screen(monkeypatch):
-    fake_agent(monkeypatch, [PLAN_RESULT])
-    page = start("Istanbul")
-    click(page, "Start over")
-    assert page.button[0].label == "Plan my trip"
+def test_new_trip_after_saving(monkeypatch):
+    run_calls, _ = fake_agent(monkeypatch, [PLAN_RESULT, QUESTION])
+    page = open_page()
+    write(page, "Istanbul, $100")
+    click(page, "Yes, save it")
+    write(page, "Paris")
+    assert run_calls[1] == ("Paris", None)  # a new trip starts fresh
