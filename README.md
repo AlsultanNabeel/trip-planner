@@ -14,6 +14,8 @@ The agent plans a trip from a user's request (city, dates, budget, likes). It ch
 | Nabeel Alsultan | User interface and approval screen | `ui/` |
 | Nabeel Alsultan | Tests | `tests/`, plus tests in `tools/` and `db/` |
 
+Note: the user interface and tests (`ui/`, `tests/`) were assigned to Linda Abu Rezeq, who did not submit her work. Nabeel built them with help from Claude AI.
+
 All interfaces between the parts are defined in [CONTRACT.md](CONTRACT.md).
 
 We used Claude AI as an assistant while writing and reviewing the code and this documentation.
