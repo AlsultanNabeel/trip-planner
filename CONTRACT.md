@@ -91,6 +91,5 @@ The agent reads the description of each tool and decides when to call it.
 
 ```
 LLM_API_KEY=
-WEATHER_API_KEY=
 PLACES_API_KEY=
 ```
