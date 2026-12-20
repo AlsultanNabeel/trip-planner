@@ -33,7 +33,17 @@ pytest
 
 ## Run
 
-TODO (Linda)
+From the repo root, after filling `.env`:
+
+```bash
+python -m ui.cli
+```
+
+Type your trip (city, dates, budget, likes). The agent may ask a question, then shows a draft plan.
+On the approval screen type `yes` to save it and get the booking links and steps, `no` to stop,
+or write what to change to get a new plan. Nothing is saved or booked before `yes`.
+
+Tests run offline (the agent and APIs are faked): `pytest`
 
 ## Demo video
 
