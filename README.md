@@ -39,12 +39,12 @@ The weather uses Open-Meteo, which needs no key.
 From the repo root:
 
 ```bash
-python -m ui.cli
+streamlit run ui/app.py
 ```
 
-Type your trip (city, dates, budget, likes). The agent may ask a question, then shows a draft plan.
-On the approval screen type `yes` to save it and get the booking links and steps, `no` to stop,
-or write what to change to get a new plan. Nothing is saved or booked before `yes`.
+A page opens in the browser. Type your trip (city, dates, budget, likes). The agent may ask a question, then shows a draft plan.
+On the approval screen press **Yes, save it** to save it and get the booking links and steps, **No** to stop,
+or write what to change to get a new plan. Nothing is saved or booked before Yes.
 
 ## Tests
 
@@ -58,7 +58,7 @@ The tests run offline: network calls and the agent are faked.
 
 ```mermaid
 flowchart TD
-    U[User] -->|trip request| UI[ui/cli.py]
+    U[User] -->|trip request| UI[ui/app.py, Streamlit page]
     UI -->|run_agent| A[agent/ loop, max 8 steps]
     A <-->|chat + tool calls| LLM[LLM, OpenAI-compatible API]
     A --> T1[get_weather] --> OM[(Open-Meteo)]
@@ -79,11 +79,11 @@ Request steps:
 2. The agent loads the user's preferences from memory.
 3. The LLM decides which tool to call next (weather, places, budget). The agent runs it and gives the result back to the LLM. This repeats, at most 8 times.
 4. The agent ends with a question, a draft plan, or an error. A draft plan is checked by code: real places from `search_places`, weather fetched for each day, indoor places on rainy days, total within budget.
-5. The UI shows the plan on the approval screen. Only after `yes`, `approve_plan` makes the booking info and saves the plan.
+5. The UI shows the plan on the approval screen. Only after Yes, `approve_plan` makes the booking info and saves the plan.
 
 ## Technologies and data
 
-- Python 3, `requests`, `python-dotenv`, `pytest`, SQLite (built into Python).
+- Python 3, Streamlit (browser page), `requests`, `python-dotenv`, `pytest`, SQLite (built into Python).
 - LLM: any OpenAI-compatible chat API with tool calling.
 - Weather: Open-Meteo forecast and geocoding API (free, no key, next 16 days only).
 - Places: Geoapify Places API. It has no prices, so `est_cost_usd` is a typical cost per type of place.
@@ -91,18 +91,18 @@ Request steps:
 
 ## Design decisions
 
-1. **Human in the loop before anything is saved.** The agent only drafts. Saving and booking info happen in `approve_plan`, which the UI calls only after the user types `yes`. The agent never books or pays.
+1. **Human in the loop before anything is saved.** The agent only drafts. Saving and booking info happen in `approve_plan`, which the UI calls only after the user presses Yes. The agent never books or pays.
 2. **One shape for every function.** Every tool and memory function returns `{"ok": true, "data": ...}` or `{"ok": false, "error": ...}` and never crashes (see CONTRACT.md). This let the parts be built in parallel and lets the agent handle failures the same way everywhere.
 3. **Code checks the plan, not only the prompt.** The LLM can make mistakes, so the agent checks every draft against real tool results (places really found, weather fetched, rain rule, budget) and asks the LLM to fix it if a check fails.
 
 ## Test results
 
-Unit tests: run `pytest` (26 tests, all passing). The cases below are end-to-end runs with real keys.
+Unit tests: run `pytest` (34 tests, all passing). The cases below are end-to-end runs with real keys.
 
 | # | Input | Expected | Actual | Evidence |
 |---|---|---|---|---|
 | 1 | "Istanbul, 2 days from (a date within 2 weeks), $300, I like museums" | Draft plan with real places, weather per day, total within $300 | TODO | TODO |
-| 2 | Same as 1, then `yes` | Plan saved, booking link and steps for each item, nothing booked | TODO | TODO |
+| 2 | Same as 1, then press Yes | Plan saved, booking link and steps for each item, nothing booked | TODO | TODO |
 | 3 | Same as 1, then "add a food place on day 2" | New plan that keeps the trip and adds a food place | TODO | TODO |
 | 4 | "I want to travel" | Agent asks for city, dates and budget | TODO | TODO |
 | 5 | A city and dates where rain is forecast | Only indoor places on the rainy day | TODO | TODO |
@@ -118,7 +118,7 @@ Unit tests: run `pytest` (26 tests, all passing). The cases below are end-to-end
 - The agent does not book or pay; the user books on the linked sites.
 - The agent keeps no chat history: the UI sends the original message plus answers and changes each time.
 - At most 8 LLM steps per request; long or complex trips may stop with an error.
-- Command-line interface only, one demo user.
+- Simple browser page for one demo user, no accounts.
 
 ## How we work
 

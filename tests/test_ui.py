@@ -1,9 +1,10 @@
-"""Tests for ui/cli.py (tests/, owner: Nabeel).
+"""Tests for ui/app.py (tests/, owner: Nabeel).
 
-The agent is replaced by fake functions, so these tests need no API key
-and no internet.
+Streamlit's AppTest runs the page without a browser. The agent is
+replaced by fake functions, so these tests need no API key and no internet.
 """
-from ui import cli
+import agent
+from streamlit.testing.v1 import AppTest
 
 PLAN = {
     "city": "Istanbul",
@@ -16,12 +17,7 @@ PLAN = {
 }
 BOOKING = [{"item": "Topkapi Palace", "link": "https://example.com",
             "steps": ["Open the link.", "Buy the ticket."]}]
-
-
-def fake_input(monkeypatch, answers):
-    """Makes input() return the given answers one by one."""
-    answers = iter(answers)
-    monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
+PLAN_RESULT = {"ok": True, "data": {"type": "plan", "plan": PLAN}}
 
 
 def fake_agent(monkeypatch, results):
@@ -40,66 +36,84 @@ def fake_agent(monkeypatch, results):
         approve_calls.append(plan)
         return {"ok": True, "data": {"saved": True, "booking": BOOKING}}
 
-    monkeypatch.setattr(cli.agent, "run_agent", run_agent, raising=False)
-    monkeypatch.setattr(cli.agent, "approve_plan", approve_plan, raising=False)
+    monkeypatch.setattr(agent, "run_agent", run_agent)
+    monkeypatch.setattr(agent, "approve_plan", approve_plan)
     return run_calls, approve_calls
 
 
-def plan_result():
-    return {"ok": True, "data": {"type": "plan", "plan": PLAN}}
+def start(trip):
+    """Opens the page, types the trip and presses Plan my trip."""
+    page = AppTest.from_file("../ui/app.py").run()
+    page.text_input[0].input(trip)
+    page.button[0].click().run()
+    return page
 
 
-def test_format_plan_shows_days_and_total():
-    text = cli.format_plan(PLAN)
+def click(page, label):
+    """Presses the button with this label."""
+    next(b for b in page.button if b.label == label).click().run()
+
+
+def all_text(page):
+    return " ".join(m.value for m in page.markdown)
+
+
+def test_plan_is_shown_on_approval_screen(monkeypatch):
+    fake_agent(monkeypatch, [PLAN_RESULT])
+    page = start("Istanbul, 2026-12-20, $100")
+    assert page.warning[0].value == "Draft plan, not saved yet"
+    text = all_text(page)
     assert "Trip to Istanbul" in text
-    assert "2026-12-20  (sunny)" in text
     assert "Topkapi Palace: $30" in text
-    assert "Total: $30  (budget: $100)" in text
+    assert "Total: $30" in text
 
 
-def test_format_booking_numbers_the_steps():
-    text = cli.format_booking(BOOKING)
-    assert "Link: https://example.com" in text
-    assert "1. Open the link." in text
-    assert "2. Buy the ticket." in text
-
-
-def test_yes_saves_and_shows_booking(monkeypatch, capsys):
-    fake_input(monkeypatch, ["Istanbul, 2026-12-20, $100", "yes"])
-    _, approve_calls = fake_agent(monkeypatch, [plan_result()])
-    cli.main()
+def test_yes_saves_and_shows_booking(monkeypatch):
+    _, approve_calls = fake_agent(monkeypatch, [PLAN_RESULT])
+    page = start("Istanbul, 2026-12-20, $100")
+    click(page, "Yes, save it")
     assert approve_calls == [PLAN]
-    assert "1. Open the link." in capsys.readouterr().out
+    assert "Plan saved" in page.success[0].value
+    assert "1. Open the link." in all_text(page)
 
 
-def test_no_saves_nothing(monkeypatch, capsys):
-    fake_input(monkeypatch, ["Istanbul, 2026-12-20, $100", "no"])
-    _, approve_calls = fake_agent(monkeypatch, [plan_result()])
-    cli.main()
+def test_no_saves_nothing(monkeypatch):
+    _, approve_calls = fake_agent(monkeypatch, [PLAN_RESULT])
+    page = start("Istanbul, 2026-12-20, $100")
+    click(page, "No")
     assert approve_calls == []  # human in the loop: no approval, no save
-    assert "nothing was saved" in capsys.readouterr().out
+    assert page.info[0].value == "OK, nothing was saved."
 
 
 def test_question_sends_message_plus_answer(monkeypatch):
-    fake_input(monkeypatch, ["Istanbul", "$100", "no"])
     question = {"ok": True, "data": {"type": "question", "text": "What is your budget?"}}
-    run_calls, _ = fake_agent(monkeypatch, [question, plan_result()])
-    cli.main()
+    run_calls, _ = fake_agent(monkeypatch, [question, PLAN_RESULT])
+    page = start("Istanbul")
+    assert page.info[0].value == "What is your budget?"
+    page.text_input[0].input("$100")
+    click(page, "Send")
     assert run_calls[1] == ("Istanbul\n$100", None)
 
 
 def test_changes_send_previous_plan(monkeypatch):
-    fake_input(monkeypatch, ["Istanbul, $100", "add a museum", "yes"])
-    run_calls, approve_calls = fake_agent(monkeypatch, [plan_result(), plan_result()])
-    cli.main()
+    run_calls, approve_calls = fake_agent(monkeypatch, [PLAN_RESULT, PLAN_RESULT])
+    page = start("Istanbul, $100")
+    page.text_input[0].input("add a museum")
+    click(page, "Ask for changes")
     assert run_calls[1] == ("Istanbul, $100\nChanges: add a museum", PLAN)
-    assert len(approve_calls) == 1
+    assert approve_calls == []
 
 
-def test_agent_error_is_shown(monkeypatch, capsys):
-    fake_input(monkeypatch, ["Istanbul"])
+def test_agent_error_is_shown(monkeypatch):
     error = {"ok": True, "data": {"type": "error", "text": "Weather service is down."}}
     _, approve_calls = fake_agent(monkeypatch, [error])
-    cli.main()
-    assert "Error: Weather service is down." in capsys.readouterr().out
+    page = start("Istanbul")
+    assert page.error[0].value == "Weather service is down."
     assert approve_calls == []
+
+
+def test_start_over_goes_back_to_first_screen(monkeypatch):
+    fake_agent(monkeypatch, [PLAN_RESULT])
+    page = start("Istanbul")
+    click(page, "Start over")
+    assert page.button[0].label == "Plan my trip"
