@@ -129,4 +129,4 @@ The cases below are real runs in the browser chat with real keys, on 2026-12-20.
 
 ## Demo video
 
-[Demo video folder](https://drive.google.com/drive/folders/1kI6faRP9AHBPfrIiv1qbKl8MhxUOIL49?usp=sharing)
+[Watch the demo video](https://drive.google.com/file/d/1a8kcg39iKOoB7pO33iXNCMmgXTZ80mTf/view?usp=drivesdk)
